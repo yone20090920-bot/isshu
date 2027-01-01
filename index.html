@@ -201,6 +201,12 @@ const qa=k=>{const o=k<'2027-01-02',n=o?21:WORDS.length,i=Math.round((dt(k)-(o?0
 const days=()=>Object.values(docs).filter(d=>d.k==='d');
 const cnt=(k,h)=>h?(day(k).c?.[h]?1:0):Object.keys(day(k).c||{}).length;
 
+// 壊れた記録があっても開けるように、形の合うものだけを使う
+const clean=x=>{const o={};if(!x||typeof x!=='object'||Array.isArray(x))return o;for(const i in x){const d=x[i];if(!d||typeof d!=='object')continue;
+ if(d.k==='h')o[i]={...d,name:String(d.name||'名前なし'),target:Math.min(7,Math.max(1,+d.target||3)),order:+d.order||0};
+ else if(d.k==='g')o[i]={...d,title:String(d.title||''),steps:Array.isArray(d.steps)?d.steps.filter(s=>s&&typeof s==='object'):[]};
+ else if(d.k==='d'){if(/^\d{4}-\d\d-\d\d$/.test(d.date))o[i]={...d,c:d.c&&typeof d.c==='object'?d.c:{}}}
+ else if('wyrt'.includes(d.k||'-'))o[i]=d}return o};
 function say(t){$('note').textContent=t;$('note').hidden=!t}
 function put(id,data){docs[id]=data;render();return push(id)}
 async function push(id){
@@ -359,9 +365,9 @@ async function start(s){
  if(s?.tab){tab=s.tab;cur=s.cur;filt=s.filt||'';month=s.month;back=s}render();
  const slow=setTimeout(()=>say('記録をまだ読み込めません。電波を確かめて、このままお待ちください。'),10000);
  let db=null,uid=null;try{db=await window.claude?.use?.('db');const u=db&&await window.claude.use('user');uid=await u?.id()}catch{}
- if(!db||!uid){clearTimeout(slow);try{docs=JSON.parse(localStorage.getItem('isshu'))||{}}catch{}live();navigator.storage?.persist?.();return}
+ if(!db||!uid){clearTimeout(slow);const raw=localStorage.getItem('isshu');try{docs=clean(JSON.parse(raw))}catch{}if(raw&&!Object.keys(docs).length&&raw!=='{}')try{localStorage.setItem('isshu-broken',raw)}catch{}live();navigator.storage?.persist?.();return}
  col=db.collection('data/users/'+uid);
- col.onSnapshot(q=>{const n={};q.docs.forEach(d=>n[d.id]=d.data());for(const i in docs)if(busy[i]||failed.has(i))n[i]=docs[i];docs=n;
+ col.onSnapshot(q=>{const n={};q.docs.forEach(d=>n[d.id]=d.data());for(const i in docs)if(busy[i]||failed.has(i))n[i]=docs[i];docs=clean(n);
   if(!q.metadata.fromCache){clearTimeout(slow);live()}render()},()=>{clearTimeout(slow);ready=false;say('記録につながりません。ページを開き直してください。');render()});
 }
 const H=window.claude?.hot;H?.ready?H.ready(start):start(H?.data);
